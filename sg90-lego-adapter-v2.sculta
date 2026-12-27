@@ -1,0 +1,101 @@
+# SG90 9g Micro Servo -> LEGO 2x2 RAISED Adapter - VERSION 2 (bare output, no horn)
+#
+# For a servo that has NO horn / cross blade fitted: this version mounts straight
+# onto the servo's splined output shaft. The foot underside rests on the round
+# output boss (dia ~9.6 mm) and a 21-tooth internal spline socket grips the shaft.
+# Same raised column + LEGO 2x2 stud plate as Version 1.
+#
+# Print: foot underside on the bed, studs up, no supports.
+# Screw: M2 x 16 mm pan-head (V1 needs M2 x 20 mm because it sits on the horn).
+#   -> V2 sits ~2.7 mm lower than V1, so the shorter M2 x 16 is the right length.
+#
+# Units: millimetres. Z is up. Adapter centered on X=Y=0, foot underside at Z=0.
+# Z=0 = top face of the servo's output boss; the spline shaft rises ~5 mm above it.
+
+units("mm")
+
+# ---------------- LEGO 2x2 interface ----------------
+pitch      = 8.0      # stud spacing (LEGO system)
+plate_w    = 16.0     # 2 x 2 studs -> 16 x 16 mm plate
+corner_r   = 1.0      # corner rounding of the plate
+stud_d     = 4.70     # printed stud OD (LEGO nominal 4.8; tune 4.6-4.75 for your printer)
+stud_h     = 1.7      # exposed stud height
+stud_ch    = 0.30     # top chamfer on each stud
+stud_nt    = 32       # stud segments
+
+# ---------------- riser (the raised column) ----------------
+foot_d     = 18.0     # foot diameter (also improves bed adhesion)
+foot_h     = 4.6      # foot height
+stem_d     = 12.0     # column diameter
+stem_h     = 8.0      # column height above the foot
+skirt_h    = 4.0      # flared transition height (about 44 deg from vertical -> printable)
+slab_h     = 2.4      # top plate body above the skirt
+plate_top  = foot_h + stem_h + skirt_h + slab_h    # = 19.0 mm
+
+# ---------------- SG90 bare-output spline socket (in the foot) ----------------
+spl_teeth  = 21       # SG90 / MG90S output spline tooth count
+spl_root_d = 5.10     # major dia of socket (tooth roots) - clears ~4.9 mm spline tips
+spl_tip_d  = 4.46     # minor dia of socket (tooth tips) - clears ~4.4 mm spline root
+spl_depth  = 5.30     # socket depth from foot underside (spline ~5.0 mm tall -> 0.3 relief)
+spl_lead_h = 0.70     # funnel lead-in height at the socket mouth
+spl_segs   = 96       # circle segments for the socket bore (smooth enough for 21 teeth)
+# Tuning after a test print:
+#   too loose / slips -> raise spl_tip_d by 0.05 (e.g. 4.51) and/or lower spl_root_d to 5.02
+#   will not push on   -> lower spl_tip_d to 4.40, raise spl_root_d to 5.18
+spl_r_root = spl_root_d / 2
+spl_r_tip  = spl_tip_d / 2
+spl_r_base = spl_r_root + 0.25                 # tooth base sits just outside the root circle
+spl_tri_R  = (spl_r_base - spl_r_tip) / 1.5    # circumradius of each 60-degree V tooth
+spl_tri_c  = spl_r_tip + spl_tri_R             # tooth centroid radius
+spl_z1     = spl_depth + 0.5
+
+# ---------------- screw hole + counterbore ----------------
+screw_d    = 2.5      # M2 center screw clearance hole
+cbore_d    = 5.0      # counterbore for pan head (~4.2-4.5 mm heads)
+cbore_dep  = 1.8      # counterbore depth from top face
+
+# ---------------- foot + column + flared skirt + top slab ----------------
+_foot  = cyl(foot_d / 2, foot_h, segs=72, z0=0.0)
+_stem  = cyl(stem_d / 2, stem_h, segs=56, z0=foot_h)
+_skirt = loft([
+  (foot_h + stem_h,             rect2d(8.4, 8.4, r=corner_r, segs=8)),
+  (foot_h + stem_h + skirt_h,   rect2d(plate_w, plate_w, r=corner_r, segs=8))
+], segs=8)
+_slab  = rect2d(plate_w, plate_w, r=corner_r, segs=8)
+  | extrude2d(plate_top - slab_h, plate_top)
+
+_head = _foot | add(_stem) | add(_skirt) | add(_slab)
+  | mat("signal_orange", color=(0.95, 0.45, 0.10), metallic=0.0, roughness=0.45)
+
+# ---------------- 21-tooth internal spline socket (underside) ----------------
+# Each tooth is an inward-pointing 60-degree V (equilateral triangle) whose tip
+# reaches spl_r_tip and whose base crosses the root circle -> socket void is the
+# root circle minus the 21 teeth.
+_teeth = [(regpoly2d(3, spl_tri_R,
+             at=(spl_tri_c * cos(2 * pi * i / spl_teeth), spl_tri_c * sin(2 * pi * i / spl_teeth)),
+             rot=360 * i / spl_teeth + 180) | extrude2d(-1.0, spl_z1))
+          for i in range(spl_teeth)]
+_socket_void = (circle2d(spl_r_root, segs=spl_segs) | extrude2d(-1.0, spl_z1)) | cut(_teeth)
+
+# Funnel at the socket mouth: guides the spline in and removes tooth tips near the bed
+_lead_void = cone(spl_r_root + 0.55, spl_r_root - 0.02, spl_lead_h + 0.02, segs=spl_segs, z0=-0.02)
+
+# ---------------- screw hole + counterbore ----------------
+_thru  = cyl(screw_d / 2, plate_top + 4.0, segs=32, at=(0, 0, plate_top / 2))
+_cbore = cyl(cbore_d / 2, cbore_dep + 1.0, segs=40, at=(0, 0, plate_top - cbore_dep + (cbore_dep + 1.0) / 2))
+
+# ---------------- LEGO studs (4x, 2x2 grid) on the top slab ----------------
+_stud_proto = cyl(stud_d / 2, stud_h - stud_ch, segs=stud_nt, z0=0)
+  | add(cone(stud_d / 2, stud_d / 2 - 0.55, stud_ch, segs=stud_nt, z0=stud_h - stud_ch))
+_studs = [_stud_proto | move(x, y, plate_top)
+          for x in [-pitch / 2, pitch / 2]
+          for y in [-pitch / 2, pitch / 2]]
+
+adapter = _head
+  | cut(_socket_void)
+  | cut(_lead_void)
+  | cut(_thru)
+  | cut(_cbore)
+  | add(_studs)
+
+adapter

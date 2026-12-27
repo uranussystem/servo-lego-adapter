@@ -1,0 +1,59 @@
+# Arc Phone Stand — a one-piece printable desk phone stand
+# Units: millimetres. Z is up. X = depth (front is -X, back is +X), Y = width.
+units("mm")
+
+# ---------- parameters ----------
+w        = 96.0     # overall width (Y)
+x_front  = -60.0    # front edge of base
+x_back   = 55.0     # rear face
+z_top    = 112.0    # highest point
+z_base   = 14.0     # base slab / front ledge height
+x_crease = -20.0    # where the phone bed meets the front lip
+z_crease = 22.0     # height of the crease
+x_lip    = -38.0    # front face of the lip
+z_lip    = 36.0     # top of the lip
+x_slope_top = 44.0  # upper end of the phone bed
+
+# ---------- side profile (XZ plane) ----------
+_profile = fillet2d([
+  (x_front, 0.0, 7.0),
+  (x_back, 0.0, 5.0),
+  (x_back, z_top, 6.0),
+  (x_slope_top, z_top, 4.0),
+  (x_crease, z_crease, 0.0),
+  (x_crease, z_lip, 1.2),
+  (-34.0, z_lip, 2.0),
+  (x_lip, z_lip - 4.0, 0.0),
+  (x_lip, z_base + 2.0, 2.5),
+  (x_front, z_base, 3.0)
+], segs=8)
+
+body = extrude2d(_profile, -w/2, w/2, plane="xz")
+  | mat("sea_glass", color=(0.16, 0.55, 0.52), metallic=0.15, roughness=0.42)
+
+# ---------- carry / lightening window ----------
+_window = cyl(11.0, w + 20, axis=y, at=(31, 0, 52))
+
+# ---------- cable pass-through on the phone bed ----------
+# Slope direction: from crease to slope top.
+_dx = x_slope_top - x_crease
+_dz = z_top - z_crease
+_len = sqrt(_dx * _dx + _dz * _dz)
+# Point on the bed 34 mm up the slope from the crease
+_bx = x_crease + _dx * (34.0 / _len)
+_bz = z_crease + _dz * (34.0 / _len)
+# Angle of the bed normal (pointing out of the slope, up & toward the front)
+_tilt = -atan2(_dx, _dz)       # degrees; rotates +Z axis onto the slope normal
+_bore = cyl(11.0, 140.0, segs=40)
+  | rot(0, _tilt, 0)
+  | move(_bx, 0, _bz)
+
+# ---------- cable entry slot through the lip ----------
+_slot = box(30.0, 15.0, 60.0, at=(-34.0, 0.0, 22.0))
+
+stand = body
+  | cut(_window)
+  | cut(_bore)
+  | cut(_slot)
+
+stand

@@ -1,0 +1,77 @@
+# SG90 9g Micro Servo -> LEGO 2x2 RAISED Adapter - VERSION 1 (fits the stock horn)
+# A horn-gripping foot, a raised cylindrical column, and a 2x2 LEGO stud plate on top.
+# The riser keeps attached LEGO bricks well clear of the servo body and mounting tabs.
+#
+# Print: foot on the bed (underside down), no supports.
+# Use the servo's CROSS (4-arm) or DOUBLE (2-arm) horn.
+# Center screw: M2 x 20 mm pan-head (self-tapping or machine) is required to
+# reach through the raised column into the servo shaft (stock 4-6 mm screw is too short).
+#
+# Units: millimetres. Z is up. Adapter centered on X=Y=0, foot underside at Z=0.
+
+units("mm")
+
+# ---------------- LEGO 2x2 interface ----------------
+pitch      = 8.0      # stud spacing (LEGO system)
+plate_w    = 16.0     # 2 x 2 studs -> 16 x 16 mm plate
+corner_r   = 1.0      # corner rounding of the plate
+stud_d     = 4.70     # printed stud OD (LEGO nominal 4.8; tune 4.6-4.75 for your printer)
+stud_h     = 1.7      # exposed stud height
+stud_ch    = 0.30     # top chamfer on each stud
+stud_nt    = 32       # stud segments
+
+# ---------------- riser (the raised column) ----------------
+foot_d     = 18.0     # foot diameter (also improves bed adhesion)
+foot_h     = 4.6      # foot height
+stem_d     = 12.0     # column diameter
+stem_h     = 8.0      # column height above the foot
+skirt_h    = 4.0      # flared transition height (about 44 deg from vertical -> printable)
+slab_h     = 2.4      # top plate body above the skirt
+plate_top  = foot_h + stem_h + skirt_h + slab_h    # = 19.0 mm
+
+# ---------------- SG90 horn interface (in the foot) ----------------
+pocket_d   = 2.3      # depth of horn pocket from underside (horn ~2.0 mm thick)
+slot_w     = 5.0      # cross channel width (horn arms ~4.6 mm wide)
+hub_d      = 8.6      # center relief for horn hub (hub ~7.4 mm dia)
+screw_d    = 2.5      # M2 center screw clearance hole
+cbore_d    = 5.0      # counterbore for pan head (~4.2-4.5 mm heads)
+cbore_dep  = 1.8      # counterbore depth from top face
+
+# ---------------- foot + column + flared skirt + top slab ----------------
+_foot  = cyl(foot_d / 2, foot_h, segs=72, z0=0.0)
+_stem  = cyl(stem_d / 2, stem_h, segs=56, z0=foot_h)
+_skirt = loft([
+  (foot_h + stem_h,             rect2d(8.4, 8.4, r=corner_r, segs=8)),
+  (foot_h + stem_h + skirt_h,   rect2d(plate_w, plate_w, r=corner_r, segs=8))
+], segs=8)
+_slab  = rect2d(plate_w, plate_w, r=corner_r, segs=8)
+  | extrude2d(plate_top - slab_h, plate_top)
+
+_head = _foot | add(_stem) | add(_skirt) | add(_slab)
+  | mat("signal_orange", color=(0.95, 0.45, 0.10), metallic=0.0, roughness=0.45)
+
+# ---------------- underside pockets (in the foot only) ----------------
+_chx = box(foot_d + 4.0, slot_w, pocket_d + 2.0, at=(0, 0, (pocket_d - 2.0) / 2))
+_chy = box(slot_w, foot_d + 4.0, pocket_d + 2.0, at=(0, 0, (pocket_d - 2.0) / 2))
+_hub = cyl(hub_d / 2, pocket_d + 2.0, segs=48, at=(0, 0, (pocket_d - 2.0) / 2))
+
+# ---------------- screw hole + counterbore ----------------
+_thru  = cyl(screw_d / 2, plate_top + 4.0, segs=32, at=(0, 0, plate_top / 2))
+_cbore = cyl(cbore_d / 2, cbore_dep + 1.0, segs=40, at=(0, 0, plate_top - cbore_dep + (cbore_dep + 1.0) / 2))
+
+# ---------------- LEGO studs (4x, 2x2 grid) on the top slab ----------------
+_stud_proto = cyl(stud_d / 2, stud_h - stud_ch, segs=stud_nt, z0=0)
+  | add(cone(stud_d / 2, stud_d / 2 - 0.55, stud_ch, segs=stud_nt, z0=stud_h - stud_ch))
+_studs = [_stud_proto | move(x, y, plate_top)
+          for x in [-pitch / 2, pitch / 2]
+          for y in [-pitch / 2, pitch / 2]]
+
+adapter = _head
+  | cut(_chx)
+  | cut(_chy)
+  | cut(_hub)
+  | cut(_thru)
+  | cut(_cbore)
+  | add(_studs)
+
+adapter
